@@ -1,1 +1,1 @@
-{"bucharest": {"weather_type": 1}}
+{"bucharest": {"weather_code": 3, "temperature": -1.4, "wind": 5.8}, "iasi": {"weather_code": 61, "temperature": 2.5, "wind": 14.7}, "london": {"weather_code": 3, "temperature": 9.7, "wind": 3.6}}

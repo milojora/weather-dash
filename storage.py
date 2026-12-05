@@ -1,4 +1,4 @@
-#cache cu date despre un anumit oras in caz ca nu mai e wifi
+#cache cu date despre un anumit oras retine istoric
 import os
 import json
 
@@ -11,7 +11,7 @@ def initializare():
             json.dump({}, f) #file ul este un json valid acum
 
 def formatare(city):
-    return city.lower()
+    return city.strip().lower()
 
 def citire_cache():
     initializare()

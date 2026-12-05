@@ -1,6 +1,6 @@
 #folosim un api ca sa aflam vremea curenta intr-o anumita zona
 import requests
-
+from storage import save_weather_cache, load_weather_cache
 
 """
 linkurile pt documentare
@@ -8,7 +8,13 @@ https://open-meteo.com/en/docs - partea cu api documentation
 https://open-meteo.com/en/docs/geocoding-api - api response - usage
 """
 
-def get_weather(city):
+default = {
+    'weather_code': 0,
+    'temperature': 20,
+    'wind': 0
+}
+
+def find_weather(city):
     #luam locatia orasului dorit (ex aici bucuresti)
     url_buc = "https://geocoding-api.open-meteo.com/v1/search"#api ul de la google pt a extrage info despre un anumit oras
     params_buc = {'name':city, 'count': 1, 'language': 'en'}
@@ -81,12 +87,25 @@ def get_weather(city):
         return f"Failed to get city weather"
 
     dict_meteo = r.json()
-    return {
+    data = {
         'weather_code': dict_meteo['current']['weather_code'],
         'temperature': dict_meteo['current']['temperature_2m'],
         'wind': dict_meteo['current']['wind_speed_10m']
     }
+    return data
+
+def get_weather(city):
+    data = find_weather(city)
+    if type(data) != str:
+        save_weather_cache(city, data)
+        return data
+    else:
+        if load_weather_cache(city):
+            return load_weather_cache(city)
+        else:
+            return default
 
 if __name__ == '__main__':
-    oras = input()
+    oras = input("Oras: " )
     print(get_weather(oras))
+    
