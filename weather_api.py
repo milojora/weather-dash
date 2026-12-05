@@ -1,6 +1,5 @@
 #folosim un api ca sa aflam vremea curenta intr-o anumita zona
 import requests
-import json
 
 
 """
@@ -13,13 +12,21 @@ def get_weather(city):
     #luam locatia orasului dorit (ex aici bucuresti)
     url_buc = "https://geocoding-api.open-meteo.com/v1/search"#api ul de la google pt a extrage info despre un anumit oras
     params_buc = {'name':city, 'count': 1, 'language': 'en'}
-    r_buc = requests.get(url_buc, params_buc)
+    r_buc = requests.get(url_buc, params_buc, timeout = 5)
 
     #print(r_buc.json())
 
-    dict_buc = r_buc.json()
-    lat_buc = dict_buc['results'][0]['latitude']
-    long_buc = dict_buc['results'][0]['longitude']
+    if r_buc.status_code != 200:
+        return f"Failed to get city coordinates"
+    
+    dict_meteo_buc = r_buc.json()
+
+    if not dict_meteo_buc.get('results'):
+        return f"City not found"
+
+    
+    lat_buc = dict_meteo_buc['results'][0]['latitude']
+    long_buc = dict_meteo_buc['results'][0]['longitude']
 
     #print(f"{lat_buc} {long_buc}")
 
@@ -28,39 +35,58 @@ def get_weather(city):
     params = {
         "latitude": lat_buc,
         "longitude": long_buc,
-        "current": "weather_code",
+        "current": ["weather_code", "temperature_2m", "wind_speed_10m"]
     }
 
     """
-    wmo (World Meteorological Organization) codes
+    WMO Weather interpretation codes (WW)
+        Code	Description
+        0	Clear sky
+        1	Mainly clear
+        2	Partly cloudy
+        3	Overcast
+        45	Fog
+        48	Depositing rime fog
+        51	Light drizzle
+        53	Moderate drizzle
+        55	Dense drizzle
+        56	Light freezing drizzle
+        57	Dense freezing drizzle
+        61	Slight rain
+        63	Moderate rain
+        65	Heavy rain
+        66	Light freezing rain
+        67	Heavy freezing rain
+        71	Slight snowfall
+        73	Moderate snowfall
+        75	Heavy snowfall
+        77	Snow grains
+        80	Slight rain showers
+        81	Moderate rain showers
+        82	Violent rain showers
+        85	Slight snow showers
+        86	Heavy snow showers
+        95	Thunderstorm
+        96	Thunderstorm with slight hail *
+        97	Heavy thunderstorm
+        99	Thunderstorm with heavy hail *
 
-    00	Cloud development not observed / clear sky
-    01	Clouds generally dissolving or becoming less developed
-    02	State of sky on the whole unchanged
-    03	Clouds generally forming or developing
-    04	Visibility reduced by smoke or volcanic ash
-    05	Haze
-    10	Mist
-    20–24	Recent drizzle, rain, snow, mixed precipitation, or freezing rain (not as showers)
-    25–27	Recent showers of rain, snow, or hail
-    28	Fog or ice fog
-    29	Thunderstorm (with or without precipitation)
-    61, 63, 65	Slight, moderate, or heavy rain
-    66, 67	Light or moderate/heavy freezing rain
-    71, 73, 75	Slight, moderate, or heavy snow
-    80–82	Rain showers (slight, moderate, or violent)
-    85, 86	Snow showers (slight or heavy)
-    95	Thunderstorm (slight or moderate)
-    96, 99	Thunderstorm with slight or heavy hail
-
-    sursa https://www.nodc.noaa.gov/archive/arc0021/0002199/1.1/data/0-data/HTML/WMO-CODE/WMO4677.HTM
+    sursa https://open-meteo.com/en/docs sectiunea weather variable documentation
 
     """
 
-    r = requests.get(url, params)
-    dict = r.json()
-    print(dict['current']['weather_code'])
+    r = requests.get(url, params, timeout = 5)
 
+    if r.status_code != 200:
+        return f"Failed to get city weather"
 
+    dict_meteo = r.json()
+    return {
+        'weather_code': dict_meteo['current']['weather_code'],
+        'temperature': dict_meteo['current']['temperature_2m'],
+        'wind': dict_meteo['current']['wind_speed_10m']
+    }
 
-get_weather('Bucharest')
+if __name__ == '__main__':
+    oras = input()
+    print(get_weather(oras))
