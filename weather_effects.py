@@ -50,6 +50,7 @@ def code_to_condition(code):
 
 class Weather():
     def __init__(self, temperature, wind):
+        self.temperature = temperature
         self.condition = "senin"
         self.wind = wind
         self.multiplicare_fall_speed = 1.0
