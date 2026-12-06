@@ -1,5 +1,4 @@
 """Clasa Game: bucla jocului, spawn, coliziuni, scor si efectele vremii."""
-
 import math
 import random
 
@@ -8,10 +7,7 @@ import pygame
 from entities import WIDTH, HEIGHT, Player, Coin, Star, Hazard
 from ui import draw_text
 
-# Cum schimba fiecare vreme gameplay-ul.
-#   speed    = multiplicator pentru viteza de cadere
-#   hazard   = sansa ca un obiect nou sa fie pericol
-#   friction = cat de mult aluneca jucatorul (mare = alunecos)
+
 PROFILES = {
     "clear": {"speed": 1.0, "hazard": 0.25, "friction": 0.80, "sky": (120, 200, 245)},
     "rain": {"speed": 1.4, "hazard": 0.30, "friction": 0.80, "sky": (100, 112, 130)},
@@ -65,9 +61,7 @@ class Game:
         self.weather = weather
         self.city = city
 
-        self.real_condition = normalize_condition(
-            getattr(weather, "condition", "clear")
-        )
+        self.real_condition = normalize_condition(getattr(weather, "condition", "clear"))
         self.temperature = getattr(weather, "temperature", 20)
         self.wind = getattr(weather, "wind_speed", 0)
         self.wind_dir = random.choice((-1, 1))
@@ -97,6 +91,7 @@ class Game:
         self.friction = profile["friction"]
         self.sky = profile["sky"]
 
+        # Daca obiectul Weather al colegei are un multiplicator numeric, il folosim.
         if not self.demo:
             effect = getattr(self.weather, "effect", None)
             mult = getattr(effect, "fall_speed_multiplier", None)
@@ -106,12 +101,9 @@ class Game:
         kind = self.particle_kind()
         count = {"rain": 130, "storm": 180, "snow": 110}.get(condition, 0)
         self.particles = [
-            [
-                random.randint(0, WIDTH),
-                random.randint(0, HEIGHT),
-                random.uniform(9, 14) if kind == "rain" else random.uniform(1, 3),
-                random.uniform(0, 6.28),
-            ]
+            [random.randint(0, WIDTH), random.randint(0, HEIGHT),
+             random.uniform(9, 14) if kind == "rain" else random.uniform(1, 3),
+             random.uniform(0, 6.28)]
             for _ in range(count)
         ]
 
@@ -131,10 +123,12 @@ class Game:
         return max(15, int(base - self.score // 100))
 
     def _make_fog(self):
+        """Ceata peste tot ecranul: mai deasa sus (obiectele apar tarziu),
+        dar si jos ramane un val usor, ca sa se vada ca tot ecranul e incetosat."""
         surf = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-        fade = 400
-        for y in range(fade):
-            alpha = int(235 * (1 - y / fade))
+        top_alpha, bottom_alpha = 215, 120
+        for y in range(HEIGHT):
+            alpha = int(top_alpha + (bottom_alpha - top_alpha) * y / HEIGHT)
             pygame.draw.line(surf, (190, 195, 200, alpha), (0, y), (WIDTH, y))
         return surf
 
@@ -163,7 +157,7 @@ class Game:
         for obj in self.objects:
             obj.update(self.speed_mult, self.drift)
 
-        # coliziuni: map ca sa luam dreptunghiurile, apoi collidelistall
+        
         rects = list(map(lambda o: o.rect, self.objects))
         hit_indexes = self.player.rect.collidelistall(rects)
         for i in hit_indexes:
@@ -203,13 +197,8 @@ class Game:
         kind = self.particle_kind()
         for x, y, speed, _ in self.particles:
             if kind == "rain":
-                pygame.draw.line(
-                    self.screen,
-                    (180, 200, 235),
-                    (x, y),
-                    (x + self.drift * 3, y + 12),
-                    2,
-                )
+                pygame.draw.line(self.screen, (180, 200, 235),
+                                 (x, y), (x + self.drift * 3, y + 12), 2)
             else:
                 pygame.draw.circle(self.screen, (255, 255, 255), (int(x), int(y)), 3)
 
@@ -236,20 +225,10 @@ class Game:
         if self.demo:
             tag += " (demo)"
         draw_text(self.screen, tag, 28, color, topleft=(15, 82))
-        draw_text(
-            self.screen,
-            f"{self.temperature} C | wind {self.wind} km/h",
-            24,
-            color,
-            topleft=(15, 108),
-        )
-        draw_text(
-            self.screen,
-            "Demo weather: keys 1-5 | Esc: menu",
-            22,
-            color,
-            center=(WIDTH // 2, HEIGHT - 12),
-        )
+        draw_text(self.screen, f"{self.temperature} C | wind {self.wind} km/h",
+                  24, color, topleft=(15, 108))
+        draw_text(self.screen, "Demo weather: keys 1-5 | Esc: menu", 22, color,
+                  center=(WIDTH // 2, HEIGHT - 12))
 
     # ---------- bucla principala ----------
     def run(self):
