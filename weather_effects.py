@@ -51,12 +51,19 @@ def code_to_condition(code):
 class Weather():
     def __init__(self, temperature, wind):
         self.condition = "senin"
-        self.temperature = temperature
         self.wind = wind
         self.multiplicare_fall_speed = 1.0
         self.alunecare = 1.0
-        self.multiplicare_spawn_rate = 1.0
-        self.drift = 0.0
+        self.multiplicare_spawn_rate = 1.0 #cad mai multe obiecte
+        self.drift = wind*0.1
+        self.hazard_chance = 0.3 #30% din obiecte sunt hazarduri
+        self.visibility = 1.0 #100% vizibilitate
+        if temperature > 20:
+            self.multiplicare_spawn_rate = 1.2
+        if temperature < 0:
+            self.multiplicare_spawn_rate =  0.8
+
+
     
     def background(self, screen):
         screen.fill((135, 206, 235)) #valori rgb pt sky blue
@@ -75,6 +82,7 @@ class RainWeather(Weather):
         super().__init__(temperature, wind)
         self.condition = "ploaie"
         self.multiplicare_fall_speed = 1.5
+        self.drift *= 1.2
     
     def background(self, screen):
         screen.fill((165, 165, 165)) #valori pt rain grey
@@ -88,15 +96,42 @@ class SnowWeather(Weather):
     def background(self, screen):
         screen.fill((243, 246, 251))#snow white
 
+class StormWeather(Weather):
+    def __init__(self, temperature, wind):
+        super().__init__(temperature, wind)
+        self.condition = "furtuna"
+        self.multiplicare_fall_speed = 1.8
+        self.multiplicare_spawn_rate *= 1.3
+        self.hazard_chance = 0.6
+        self.drift *= 1.5
+    
+    def background(self, screen):
+        screen.fill((116, 120, 128))#storm grey
+
+class FogWeather(Weather):
+    def __init__(self, temperature, wind):
+        super().__init__(temperature, wind)
+        self.conidtion = "ceata"
+        self.visibility = 0.5  #vezi doar 50% din ecran
+        self.multiplicare_fall_speed = 0.9
+    
+    def background(self, screen):
+        screen.fill((201, 200, 199))#fog grey
+
+
 def create_weather(data):
     condition = code_to_condition(data['weather_code'])
     if condition == "ploaie":
         return RainWeather(data['temperature'], data['wind'])
     elif condition == "ninsoare":
         return SnowWeather(data['temperature'], data['wind'])
+    elif condition == "furtuna":
+        return StormWeather(data['temperature'], data['wind'])
+    elif condition == "ceata":
+        return FogWeather(data['temperature'], data['wind'])
     return ClearWeather(data['temperature'], data['wind'])
 
 if __name__ == "__main__":
-    for code in (3, 77, 67):
+    for code in (3, 45, 96):
         w = create_weather({"weather_code": code, "temperature":0, "wind":0})
-        print(w)
+        print(type(w).__name__, w.multiplicare_fall_speed)
