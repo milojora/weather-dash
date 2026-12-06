@@ -1,6 +1,7 @@
 #cache cu date despre un anumit oras retine istoric + istoric scoruri
 import os
 import json
+import numpy as np
 
 file = os.path.join("data", "weather_cache.json")
 file_score = os.path.join("data", "scores.json")
@@ -75,10 +76,29 @@ def save_score(score):
 
 def top_scores(n):
     scores = load_score()
-    return sorted(scores, key=lambda x: x.points, reverse=True)[::n]
+    return sorted(scores, key=lambda x: x.points, reverse=True)[:n]#top n scoruri
 
 if __name__ == "__main__":
-    save_score(Score(120, "Bucharest", "ninsoare", "data1"))
-    save_score(Score(150, "Buzau", "ceata", "data2"))
-    for s in top_scores(5):#top 5 scoruri
+    if not load_score():
+        teste = [
+            Score(80,  "Bucharest", "senin",    "2026-12-01"),
+            Score(95,  "Tokyo",     "senin",    "2026-12-01"),
+            Score(120, "Bucharest", "senin",    "2026-12-02"),
+            Score(70,  "Cluj",      "ploaie",   "2026-12-02"),
+            Score(110, "Paris",     "ploaie",   "2026-12-03"),
+            Score(90,  "Bucharest", "ploaie",   "2026-12-03"),
+            Score(60,  "Oslo",      "ninsoare", "2026-12-04"),
+            Score(85,  "Reykjavik", "ninsoare", "2026-12-04"),
+            Score(130, "Buzau",     "ceata",    "2026-12-05"),
+            Score(100, "London",    "ceata",    "2026-12-05"),
+            Score(150, "Dubai",     "senin",    "2026-12-06"),
+            Score(45,  "Miami",     "furtuna",  "2026-12-06"),
+            Score(65,  "Bucharest", "furtuna",  "2026-12-07"),
+            Score(140, "Tokyo",     "senin",    "2026-12-07"),
+            Score(105, "Oslo",      "ninsoare", "2026-12-08"),
+        ]
+        for s in teste:
+            save_score(s)
+
+    for s in top_scores(5):
         print(s)
