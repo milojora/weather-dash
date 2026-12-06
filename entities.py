@@ -71,7 +71,7 @@ class Player(Entity):
         self.vx = 0.0
 
     def update(self, keys, friction=0.80):
-        # friction mic (0.80) = se opreste repede; mare (0.96) = alunecos, ca pe zapada
+ 
         direction = (keys[pygame.K_RIGHT] or keys[pygame.K_d]) - (
             keys[pygame.K_LEFT] or keys[pygame.K_a]
         )
