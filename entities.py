@@ -1,271 +1,157 @@
-"""Clasa Game: bucla jocului, spawn, coliziuni, scor si efectele vremii."""
 
-import math
+import os
 import random
-
 import pygame
 
-from entities import WIDTH, HEIGHT, Player, Coin, Star, Hazard
-from ui import draw_text
+WIDTH, HEIGHT = 800, 600
 
-# Cum schimba fiecare vreme gameplay-ul.
-#   speed    = multiplicator pentru viteza de cadere
-#   hazard   = sansa ca un obiect nou sa fie pericol
-#   friction = cat de mult aluneca jucatorul (mare = alunecos)
-PROFILES = {
-    "clear": {"speed": 1.0, "hazard": 0.25, "friction": 0.80, "sky": (120, 200, 245)},
-    "rain": {"speed": 1.4, "hazard": 0.30, "friction": 0.80, "sky": (100, 112, 130)},
-    "snow": {"speed": 0.9, "hazard": 0.30, "friction": 0.96, "sky": (200, 212, 228)},
-    "storm": {"speed": 1.7, "hazard": 0.45, "friction": 0.80, "sky": (35, 40, 58)},
-    "fog": {"speed": 1.0, "hazard": 0.30, "friction": 0.80, "sky": (165, 170, 178)},
-}
-
-# Mod demo: tastele 1-5 forteaza o vreme.
-DEMO_KEYS = {
-    pygame.K_1: "clear",
-    pygame.K_2: "rain",
-    pygame.K_3: "snow",
-    pygame.K_4: "storm",
-    pygame.K_5: "fog",
-}
-
-START_LIVES = 3
+ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+_image_cache = {}
 
 
-def normalize_condition(raw):
-    """Transforma orice text de la obiectul Weather intr-una din cheile PROFILES."""
-    text = str(raw).lower()
-    if "storm" in text or "thunder" in text:
-        return "storm"
-    if "snow" in text:
-        return "snow"
-    if "rain" in text or "drizzle" in text or "shower" in text:
-        return "rain"
-    if "fog" in text:
-        return "fog"
-    return "clear"
+def load_image(name, size):
+    
+    key = (name, size)
+    if key in _image_cache:
+        return _image_cache[key]
+    path = os.path.join(ASSETS_DIR, name)
+    image = None
+    if os.path.exists(path):
+        try:
+            image = pygame.transform.smoothscale(
+                pygame.image.load(path).convert_alpha(), size
+            )
+        except pygame.error:
+            image = None
+    _image_cache[key] = image
+    return image
 
 
-def spawner(get_hazard_chance):
-    """Generator: produce la infinit urmatorul obiect care va cadea."""
-    while True:
-        roll = random.random()
-        if roll < get_hazard_chance():
-            yield Hazard()
-        elif roll > 0.93:
-            yield Star()
+class Entity:
+    """Clasa de baza: pozitie, dimensiune, desenare."""
+
+    image_name = None
+
+    def __init__(self, x, y, w, h, color):
+        self.x = float(x)
+        self.y = float(y)
+        self.w = w
+        self.h = h
+        self.color = color
+        self.rect = pygame.Rect(int(x), int(y), w, h)
+
+    def sync(self):
+        
+        """Muta dreptunghiul de coliziune la pozitia curenta."""
+        self.rect.topleft = (int(self.x), int(self.y))
+
+    def update(self, *args, **kwargs):
+        self.sync()
+
+    def draw(self, screen):
+        image = load_image(self.image_name, (self.w, self.h)) if self.image_name else None
+        if image:
+            screen.blit(image, self.rect)
         else:
-            yield Coin()
+            self.draw_shape(screen)
+
+    def draw_shape(self, screen):
+        pygame.draw.rect(screen, self.color, self.rect, border_radius=6)
 
 
-class Game:
-    def __init__(self, screen, clock, weather, city):
-        self.screen = screen
-        self.clock = clock
-        self.weather = weather
-        self.city = city
+class Player(Entity):
+  
 
-        self.real_condition = normalize_condition(
-            getattr(weather, "condition", "clear")
+    image_name = "player.png"
+    ACCEL = 2.0
+    MAX_SPEED = 9.0
+
+    def __init__(self):
+        super().__init__(WIDTH // 2 - 35, HEIGHT - 50, 70, 24, (40, 90, 200))
+        self.vx = 0.0
+
+    def update(self, keys, friction=0.80):
+        # friction mic (0.80) = se opreste repede; mare (0.96) = alunecos, ca pe zapada
+        direction = (keys[pygame.K_RIGHT] or keys[pygame.K_d]) - (
+            keys[pygame.K_LEFT] or keys[pygame.K_a]
         )
-        self.temperature = getattr(weather, "temperature", 20)
-        self.wind = getattr(weather, "wind_speed", 0)
-        self.wind_dir = random.choice((-1, 1))
-        self.drift = self.wind_dir * min(self.wind * 0.04, 2.5)
+        self.vx += direction * self.ACCEL
+        self.vx *= friction
+        self.vx = max(-self.MAX_SPEED, min(self.MAX_SPEED, self.vx))
+        self.x += self.vx
+        if self.x < 0:
+            self.x = 0
+            self.vx = 0
+        elif self.x > WIDTH - self.w:
+            self.x = WIDTH - self.w
+            self.vx = 0
+        self.sync()
 
-        self.player = Player()
-        self.objects = []
-        self.score = 0
-        self.lives = START_LIVES
-        self.spawn_timer = 0
-        self.spawn = spawner(lambda: self.hazard_chance)
 
-        self.flash = 0
-        self.flash_surf = pygame.Surface((WIDTH, HEIGHT))
-        self.flash_surf.fill((255, 255, 255))
-        self.fog_surf = self._make_fog()
+class FallingObject(Entity):
+    """Orice cade din cer. Vremea schimba viteza si deriva laterala."""
 
-        self.demo = False
-        self.set_condition(self.real_condition)
+    def __init__(self, size, color, speed):
+        super().__init__(random.randint(0, WIDTH - size), -size, size, size, color)
+        self.speed = speed
 
-    # ---------- vreme ----------
-    def set_condition(self, condition):
-        profile = PROFILES[condition]
-        self.condition = condition
-        self.speed_mult = profile["speed"]
-        self.hazard_chance = profile["hazard"]
-        self.friction = profile["friction"]
-        self.sky = profile["sky"]
-
-        if not self.demo:
-            effect = getattr(self.weather, "effect", None)
-            mult = getattr(effect, "fall_speed_multiplier", None)
-            if isinstance(mult, (int, float)) and mult > 0:
-                self.speed_mult = mult
-
-        kind = self.particle_kind()
-        count = {"rain": 130, "storm": 180, "snow": 110}.get(condition, 0)
-        self.particles = [
-            [
-                random.randint(0, WIDTH),
-                random.randint(0, HEIGHT),
-                random.uniform(9, 14) if kind == "rain" else random.uniform(1, 3),
-                random.uniform(0, 6.28),
-            ]
-            for _ in range(count)
-        ]
-
-    def particle_kind(self):
-        if self.condition in ("rain", "storm"):
-            return "rain"
-        if self.condition == "snow":
-            return "snow"
-        return None
+    def update(self, speed_mult=1.0, drift=0.0):
+        self.y += self.speed * speed_mult
+        self.x += drift
+        self.x = max(0, min(WIDTH - self.w, self.x))
+        self.sync()
 
     @property
-    def spawn_interval(self):
-        # Temperatura: cald = mai multe obiecte; frig = mai putine.
-        base = 60 - (self.temperature - 10) * 1.2
-        base = max(25, min(70, base))
-        # Dificultatea creste usor cu scorul.
-        return max(15, int(base - self.score // 100))
-
-    def _make_fog(self):
-        surf = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-        fade = 400
-        for y in range(fade):
-            alpha = int(235 * (1 - y / fade))
-            pygame.draw.line(surf, (190, 195, 200, alpha), (0, y), (WIDTH, y))
-        return surf
-
-    # ---------- logica ----------
-    def handle_events(self):
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                return "quit"
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    return "menu"
-                if event.key in DEMO_KEYS:
-                    self.demo = True
-                    self.set_condition(DEMO_KEYS[event.key])
-        return None
-
-    def update(self):
-        keys = pygame.key.get_pressed()
-        self.player.update(keys, self.friction)
-
-        self.spawn_timer += 1
-        if self.spawn_timer >= self.spawn_interval:
-            self.spawn_timer = 0
-            self.objects.append(next(self.spawn))
-
-        for obj in self.objects:
-            obj.update(self.speed_mult, self.drift)
+    def off_screen(self):
+        return self.y > HEIGHT
 
 
-        rects = list(map(lambda o: o.rect, self.objects))
-        hit_indexes = self.player.rect.collidelistall(rects)
-        for i in hit_indexes:
-            obj = self.objects[i]
-            if isinstance(obj, Hazard):
-                self.lives -= 1
-            else:
-                self.score += obj.value
-        self.objects = [o for i, o in enumerate(self.objects) if i not in hit_indexes]
+class Coin(FallingObject):
+    value = 10
+    image_name = "coin.png"
 
-   
-        self.objects = list(filter(lambda o: not o.off_screen, self.objects))
+    def __init__(self):
+        super().__init__(28, (255, 200, 0), random.uniform(3, 5))
 
-        self.update_particles()
-        if self.condition == "storm" and random.random() < 0.006:
-            self.flash = 6
+    def draw_shape(self, screen):
+        pygame.draw.ellipse(screen, self.color, self.rect)
+        pygame.draw.ellipse(screen, (200, 150, 0), self.rect, 3)
 
-    def update_particles(self):
-        kind = self.particle_kind()
-        for p in self.particles:
-            p[1] += p[2]
-            if kind == "snow":
-                p[0] += math.sin(p[1] / 30 + p[3]) * 0.8 + self.drift
-            else:
-                p[0] += self.drift * 2
-            if p[1] > HEIGHT:
-                p[1] = -5
-                p[0] = random.randint(0, WIDTH)
-            p[0] %= WIDTH
 
-    # ---------- desen ----------
-    def draw(self):
-        self.screen.fill(self.sky)
-        if self.condition == "clear":
-            pygame.draw.circle(self.screen, (255, 230, 90), (WIDTH - 100, 90), 45)
+class Star(Coin):
+    """Moneda rara, valoreaza mai mult."""
 
-        kind = self.particle_kind()
-        for x, y, speed, _ in self.particles:
-            if kind == "rain":
-                pygame.draw.line(
-                    self.screen,
-                    (180, 200, 235),
-                    (x, y),
-                    (x + self.drift * 3, y + 12),
-                    2,
-                )
-            else:
-                pygame.draw.circle(self.screen, (255, 255, 255), (int(x), int(y)), 3)
+    value = 30
+    image_name = "star.png"
 
-        for obj in self.objects:
-            obj.draw(self.screen)
-        self.player.draw(self.screen)
+    def __init__(self):
+        super().__init__()
+        self.color = (255, 240, 120)
 
-        if self.condition == "fog":
-            self.screen.blit(self.fog_surf, (0, 0))
-        if self.flash > 0:
-            self.flash_surf.set_alpha(150)
-            self.screen.blit(self.flash_surf, (0, 0))
-            self.flash -= 1
-
-        self.draw_hud()
-        pygame.display.flip()
-
-    def draw_hud(self):
-        bright = sum(self.sky) / 3 > 150
-        color = (20, 20, 30) if bright else (240, 240, 240)
-        draw_text(self.screen, f"Score: {self.score}", 34, color, topleft=(15, 12))
-        draw_text(self.screen, f"Lives: {self.lives}", 34, color, topleft=(15, 46))
-        tag = f"{self.city} | {self.condition}"
-        if self.demo:
-            tag += " (demo)"
-        draw_text(self.screen, tag, 28, color, topleft=(15, 82))
-        draw_text(
-            self.screen,
-            f"{self.temperature} C | wind {self.wind} km/h",
-            24,
-            color,
-            topleft=(15, 108),
+    def draw_shape(self, screen):
+        cx, cy = self.rect.center
+        r = self.w // 2
+        pygame.draw.polygon(
+            screen,
+            self.color,
+            [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)],
         )
-        draw_text(
-            self.screen,
-            "Demo weather: keys 1-5 | Esc: menu",
-            22,
-            color,
-            center=(WIDTH // 2, HEIGHT - 12),
+        pygame.draw.polygon(
+            screen,
+            (220, 180, 40),
+            [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)],
+            2,
         )
 
-    # ---------- bucla principala ----------
-    def run(self):
-        """Intoarce (status, rezultat): 'quit' | 'menu' | 'over' (cu rezultat)."""
-        while True:
-            self.clock.tick(60)
-            status = self.handle_events()
-            if status:
-                return status, None
-            self.update()
-            self.draw()
-            if self.lives <= 0:
-                return "over", {
-                    "score": self.score,
-                    "city": self.city,
-                    "condition": self.real_condition,
-                    "temperature": self.temperature,
-                    "wind": self.wind,
-                }
+
+class Hazard(FallingObject):
+    """Pericol: iti ia o viata."""
+
+    image_name = "rock.png"
+
+    def __init__(self):
+        super().__init__(34, (90, 90, 100), random.uniform(3, 5.5))
+
+    def draw_shape(self, screen):
+        pygame.draw.ellipse(screen, self.color, self.rect)
+        pygame.draw.ellipse(screen, (200, 50, 50), self.rect, 3)
