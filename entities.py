@@ -145,7 +145,7 @@ class Star(Coin):
 
 
 class Hazard(FallingObject):
-    """Pericol: iti ia o viata."""
+
 
     image_name = "rock.png"
 
