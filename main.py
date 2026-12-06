@@ -31,7 +31,7 @@ def load_weather(city):
     if get_weather_object:
         try:
             return get_weather_object(city)
-        except Exception as error:  # fara internet, timeout etc.
+        except Exception as error:  
             print("Eroare la vreme:", error)
     return FakeWeather()
 
