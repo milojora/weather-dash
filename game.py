@@ -16,7 +16,7 @@ PROFILES = {
     "fog": {"speed": 1.0, "hazard": 0.30, "friction": 0.80, "sky": (165, 170, 178)},
 }
 
-# Mod demo: tastele 1-5 forteaza o vreme.
+
 DEMO_KEYS = {
     pygame.K_1: "clear",
     pygame.K_2: "rain",
