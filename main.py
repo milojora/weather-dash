@@ -1,96 +1,69 @@
-
-import json
-import os
-from datetime import date
+import datetime
 
 import pygame
 
 import ui
 from entities import WIDTH, HEIGHT
 from game import Game
-
-try:
-    from weather_api import get_weather_object
-except Exception as error:  
-    print("Nu pot importa weather_api:", error)
-    get_weather_object = None
-
-SCORES_FILE = os.path.join("data", "scores.json")
-
-
-class FakeWeather:
-    """Vreme de rezerva, daca API-ul nu merge."""
-
-    condition = "clear"
-    temperature = 20
-    wind_speed = 5
-    effect = None
+from stats import show_average_chart
+from storage import Score, save_score, top_scores
+from weather_api import get_weather_object
+from weather_effects import ClearWeather
 
 
 def load_weather(city):
-    if get_weather_object:
-        try:
-            return get_weather_object(city)
-        except Exception as error:  
-            print("Eroare la vreme:", error)
-    return FakeWeather()
-
-
-def load_scores():
+    """Descarca vremea orasului; daca nu merge (fara internet), intoarce vreme senina."""
+    # Se apeleaza o singura data, inainte de joc: face cereri pe internet si ar ingheta fereastra.
     try:
-        with open(SCORES_FILE, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return []
+        return get_weather_object(city)
+    except Exception as error:  # fara internet, timeout etc.
+        print("Eroare la vreme, folosesc vreme senina:", error)
+        return ClearWeather(20, 0)  # (temperatura, vant)
 
 
-def save_score(result):
-    scores = load_scores()
-    scores.append({
-        "score": result["score"],
-        "city": result["city"],
-        "weather": result["condition"],
-        "date": date.today().isoformat(),
-    })
-    os.makedirs("data", exist_ok=True)
-    with open(SCORES_FILE, "w", encoding="utf-8") as f:
-        json.dump(scores, f, indent=2)
+def save_result(result):
+    """Salveaza scorul unei partide in data/scores.json (prin storage.py)."""
+    score = Score(
+        result["score"],
+        result["city"],
+        result["condition"],  # mereu weather.condition, ca graficele sa recunoasca numele
+        datetime.date.today().isoformat(),
+    )
+    save_score(score)
 
 
 def open_stats():
-    """Deschide graficele din stats.py """
+    """Deschide graficul cu scorul mediu pe tip de vreme (jocul asteapta pana il inchizi)."""
     try:
-        import stats
+        show_average_chart()
     except Exception as error:
-        print("Nu pot deschide stats.py:", error)
-        return
-    for name in ("show_charts", "show_stats", "plot_all", "main"):
-        if hasattr(stats, name):
-            getattr(stats, name)()
-            return
-    print("stats.py nu are nicio functie care sa deschida graficele.")
+        print("Nu pot afisa graficul:", error)
 
 
 def main():
+    """Porneste pygame si leaga ecranele: meniu, oras, joc, game over."""
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Weather Dash")
     clock = pygame.time.Clock()
 
+    # Bucla meniului: ruleaza pana cand jucatorul alege "Iesire".
     while True:
         choice = ui.main_menu(screen, clock)
         if choice == "quit":
             break
         if choice == "scores":
-            ui.highscores_screen(screen, clock, load_scores())
+            ui.highscores_screen(screen, clock, top_scores(10))
             continue
 
+        # "Joaca": alegem orasul, apoi descarcam vremea.
         city = ui.city_select(screen, clock)
-        if not city:
+        if not city:  # Esc sau Inapoi
             continue
-        ui.show_message(screen, f"Loading weather for {city}...")
+        ui.show_message(screen, f"Se incarca vremea pentru {city}...")
         weather = load_weather(city)
 
+        # Bucla partidelor: "Joaca din nou" refoloseste aceeasi vreme, fara alta cerere.
         while True:
             status, result = Game(screen, clock, weather, city).run()
             if status == "quit":
@@ -98,9 +71,9 @@ def main():
                 return
             if status == "menu":
                 break
-            save_score(result)
+            save_result(result)
             action = ui.game_over_screen(screen, clock, result)
-            while action == "stats":
+            while action == "stats":  # dupa grafic revenim la game over
                 open_stats()
                 action = ui.game_over_screen(screen, clock, result)
             if action != "again":
