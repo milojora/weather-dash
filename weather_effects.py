@@ -112,7 +112,7 @@ class StormWeather(Weather):
 class FogWeather(Weather):
     def __init__(self, temperature, wind):
         super().__init__(temperature, wind)
-        self.conidtion = "ceata"
+        self.condition = "ceata"
         self.visibility = 0.5  #vezi doar 50% din ecran
         self.multiplicare_fall_speed = 0.9
     
@@ -132,7 +132,19 @@ def create_weather(data):
         return FogWeather(data['temperature'], data['wind'])
     return ClearWeather(data['temperature'], data['wind'])
 
+def get_forced_weather(condition, temp = 15, wind = 10):#pt demo
+    if condition == "ploaie":
+        return RainWeather(temp, wind)
+    elif condition == "ninsoare":
+        return SnowWeather(temp, wind)
+    elif condition == "furtuna":
+        return StormWeather(temp, wind)
+    elif condition == "ceata":
+        return FogWeather(temp, wind)
+    return ClearWeather(temp, wind)
+
+
 if __name__ == "__main__":
-    for code in (3, 45, 96):
-        w = create_weather({"weather_code": code, "temperature":0, "wind":0})
-        print(type(w).__name__, w.multiplicare_fall_speed)
+    for name in ("senin", "ploaie", "ninsoare", "furtuna", "ceata"):
+        w = get_forced_weather(name)
+        print(w.condition, type(w).__name__, w.multiplicare_fall_speed)
