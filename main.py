@@ -2,7 +2,7 @@ import datetime
 
 import pygame
 
-import ui
+import Ui
 from entities import WIDTH, HEIGHT
 from game import Game
 from stats import show_average_chart
@@ -17,20 +17,20 @@ def main():
     pygame.display.set_caption("Weather Dash")
     clock = pygame.time.Clock()
 
-    while True:  # bucla meniului, se opreste la "Iesire"
-        choice = ui.main_menu(screen, clock)
+    while True:  # bucla meniulUi, se opreste la "Iesire"
+        choice = Ui.main_menu(screen, clock)
         if choice == "quit":
             break
         if choice == "scores":
-            ui.highscores_screen(screen, clock, top_scores(10))  # cele mai bune 10 scoruri
+            Ui.highscores_screen(screen, clock, top_scores(10))  # cele mai bune 10 scoruri
             continue
 
-        city = ui.city_select(screen, clock)
+        city = Ui.city_select(screen, clock)
         if city == "":  # a apasat Esc sau Inapoi
             continue
 
         # cere vremea o singura data, inainte de joc
-        ui.show_message(screen, f"Se incarca vremea pentru {city}...")
+        Ui.show_message(screen, f"Se incarca vremea pentru {city}...")
         weather = get_weather_object(city)
 
         action = "again"
@@ -43,10 +43,10 @@ def main():
             score = Score(result["score"], city, result["condition"], datetime.date.today().isoformat())
             save_score(score)
 
-            action = ui.game_over_screen(screen, clock, result)
+            action = Ui.game_over_screen(screen, clock, result)
             while action == "stats":
                 show_average_chart()  # deschide graficul, jocul asteapta pana il inchizi
-                action = ui.game_over_screen(screen, clock, result)
+                action = Ui.game_over_screen(screen, clock, result)
 
     pygame.quit()
 

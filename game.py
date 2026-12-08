@@ -4,10 +4,10 @@ import random
 import pygame
 
 from entities import WIDTH, HEIGHT, Player, Coin, Star, Hazard
-from ui import draw_text, quit_app
+from Ui import draw_text, quit_app
 from weather_effects import ClearWeather, RainWeather, SnowWeather, StormWeather, FogWeather
 
-# Tastele 1-5 schimba vremea in timpul jocului (mod demo)
+# Tastele 1-5 schimba vremea in timpul joculUi (mod demo)
 DEMO_KEYS = {
     pygame.K_1: ClearWeather,
     pygame.K_2: RainWeather,
@@ -57,7 +57,7 @@ class Game:
     # Seteaza vremea curenta, directia vantului si particulele (picaturi sau fulgi)
     def set_weather(self, weather):
         self.weather = weather
-        # directia vantului + limita de 3 pixeli pe cadru
+        # directia vantulUi + limita de 3 pixeli pe cadru
         self.drift = self.wind_dir * weather.drift
         if self.drift > 3:
             self.drift = 3
