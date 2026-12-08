@@ -2,7 +2,7 @@ import datetime
 
 import pygame
 
-import ui
+import Ui
 from entities import WIDTH, HEIGHT
 from game import Game
 from stats import show_average_chart
@@ -49,33 +49,33 @@ def main():
 
     # Bucla meniului: ruleaza pana cand jucatorul alege "Iesire".
     while True:
-        choice = ui.main_menu(screen, clock)
+        choice = Ui.main_menu(screen, clock)
         if choice == "quit":
             break
         if choice == "scores":
-            ui.highscores_screen(screen, clock, top_scores(10))
+            Ui.highscores_screen(screen, clock, top_scores(10))
             continue
 
         # "Joaca": alegem orasul, apoi descarcam vremea.
-        city = ui.city_select(screen, clock)
+        city = Ui.city_select(screen, clock)
         if not city:  # Esc sau Inapoi
             continue
-        ui.show_message(screen, f"Se incarca vremea pentru {city}...")
+        Ui.show_message(screen, f"Se incarca vremea pentru {city}...")
         weather = load_weather(city)
 
         # Bucla partidelor: "Joaca din nou" refoloseste aceeasi vreme, fara alta cerere.
         while True:
             status, result = Game(screen, clock, weather, city).run()
-            if status == "quit":
-                pygame.quit()
+            if status == "qUit":
+                pygame.qUit()
                 return
             if status == "menu":
                 break
             save_result(result)
-            action = ui.game_over_screen(screen, clock, result)
+            action = Ui.game_over_screen(screen, clock, result)
             while action == "stats":  # dupa grafic revenim la game over
                 open_stats()
-                action = ui.game_over_screen(screen, clock, result)
+                action = Ui.game_over_screen(screen, clock, result)
             if action != "again":
                 break
 

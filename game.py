@@ -4,7 +4,7 @@ import random
 import pygame
 
 from entities import WIDTH, HEIGHT, Player, Coin, Star, Hazard
-from ui import draw_text
+from Ui import draw_text
 from weather_effects import (
     ClearWeather, RainWeather, SnowWeather, StormWeather, FogWeather,
 )
