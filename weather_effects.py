@@ -132,7 +132,7 @@ def create_weather(data):
         return FogWeather(data['temperature'], data['wind'])
     return ClearWeather(data['temperature'], data['wind'])
 
-def get_forced_weather(condition, temp = 15, wind = 10):#pt demo
+def get_forced_weather(condition, temp = 15, wind = 10):#debug
     if condition == "ploaie":
         return RainWeather(temp, wind)
     elif condition == "ninsoare":
